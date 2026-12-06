@@ -1,0 +1,9 @@
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  readability-*,
+  -readability-magic-numbers,
+  -bugprone-easily-swappable-parameters
+WarningsAsErrors: ''
+

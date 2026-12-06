@@ -1,0 +1,15 @@
+# Compiled binary
+my_shell
+
+# Build
+build/
+compile_commands.json
+
+# Debug symbols and core dumps
+*.dSYM/
+core
+vgcore.*
+
+# Editor and michellanious
+*.swp
+.cache/
