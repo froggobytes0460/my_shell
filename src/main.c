@@ -27,13 +27,14 @@ int main(void) {
       continue;
     }
     char tokens[MAX_TOKENS_IN_UI][MAX_TOKEN_LEN];
-    ssize_t tokens_read =
-        tokenize_input(user_input, MAX_TOKENS_IN_UI, MAX_TOKEN_LEN, tokens);
+    enum tok_err err = TOK_OK;
+    ssize_t tokens_read = tokenize_input(user_input, MAX_TOKENS_IN_UI,
+                                         MAX_TOKEN_LEN, tokens, &err);
     if (tokens_read == -1) {
-      free(user_input);
-      return EXIT_FAILURE;
+      fprintf(stderr, "my_shell: %s\n", tok_strerror(err));
+    } else {
+      print_tokens(tokens, (size_t)tokens_read);
     }
-    print_tokens(tokens, (size_t)tokens_read);
     free(user_input);
   }
   return EXIT_SUCCESS;

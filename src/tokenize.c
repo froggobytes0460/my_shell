@@ -59,9 +59,26 @@ static int append_char(struct tokenizer_state *state, unsigned char chr,
   return 0;
 }
 
+const char *tok_strerror(enum tok_err err) {
+  switch (err) {
+  case TOK_OK:
+    return "unkown error";
+  case TOK_ERR_TOO_MANY_TOKENS:
+    return "input contained too many tokens";
+  case TOK_ERR_TOKEN_TOO_LONG:
+    return "input too long";
+  case TOK_ERR_UNCLOSED_QUOTE:
+    return "quote unclosed";
+  case TOK_ERR_TRAILING_BACKSLASH:
+    return "trailing backslash in input";
+  default:
+    return "unkown error";
+  }
+}
+
 ssize_t tokenize_input(const char *user_input, size_t max_tokens,
                        size_t max_token_len,
-                       char out[max_tokens][max_token_len]) {
+                       char out[max_tokens][max_token_len], enum tok_err *err) {
   struct tokenizer_state state = {
       .ctx = IN_NO_CONTEXT,
       .out_cursor = 0,
@@ -80,6 +97,7 @@ ssize_t tokenize_input(const char *user_input, size_t max_tokens,
     }
 
     if (state.out_cursor >= max_tokens) {
+      *err = TOK_ERR_TOO_MANY_TOKENS;
       return -1; // Too many tokens
     }
 
@@ -89,6 +107,7 @@ ssize_t tokenize_input(const char *user_input, size_t max_tokens,
 
     if (chr == '\\' && state.ctx != IN_SINGLE_QUOTE_CONTEXT) {
       if (user_input[state.idx + 1] == '\0') {
+        *err = TOK_ERR_TRAILING_BACKSLASH;
         return -1; // Trailing backslash with nothing to escape
       }
       state.idx++;
@@ -96,12 +115,14 @@ ssize_t tokenize_input(const char *user_input, size_t max_tokens,
     }
 
     if (append_char(&state, chr, max_tokens, max_token_len, out) != 0) {
+      *err = TOK_ERR_TOKEN_TOO_LONG;
       return -1; // Token too long for output buffer
     }
     state.idx++;
   }
 
   if (state.ctx != IN_NO_CONTEXT) {
+    *err = TOK_ERR_UNCLOSED_QUOTE;
     return -1; // Unclosed quote
   }
 
