@@ -3,8 +3,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define PROMPT "$> "
-
 char *get_ui(void) {
   printf("%s", PROMPT);
   fflush(stdout);

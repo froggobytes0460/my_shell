@@ -5,9 +5,6 @@
 #include <sys/types.h>
 #include <tokenize.h>
 
-#define MAX_TOKENS_IN_UI 300
-#define MAX_TOKEN_LEN 200
-
 // Stub rn, stays untill execute+fork implemented.
 void print_tokens(char tokens[][MAX_TOKEN_LEN], size_t num_tokens) {
   for (size_t i = 0; i < num_tokens; i++) {

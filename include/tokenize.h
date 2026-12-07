@@ -3,6 +3,9 @@
 
 #include <sys/types.h>
 
+#define MAX_TOKENS_IN_UI 300
+#define MAX_TOKEN_LEN 200
+
 enum tok_err {
   TOK_OK = 0,
   TOK_ERR_TOO_MANY_TOKENS,
