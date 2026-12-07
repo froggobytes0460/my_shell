@@ -11,7 +11,7 @@ static int builtin_pwd(int argc, const char *argv[]) {
   if (getcwd(curr_path, sizeof(curr_path)) != NULL) {
     printf("%s\n", curr_path);
   } else {
-    perror("pwd error: ");
+    perror("my_shell: pwd");
     return 1;
   }
   return 0;
