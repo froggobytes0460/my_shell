@@ -19,7 +19,7 @@ int main(void) {
       continue;
     }
     char tokens[MAX_TOKENS_IN_UI][MAX_TOKEN_LEN];
-    char *argv[MAX_TOKENS_IN_UI];
+    char *argv[MAX_TOKENS_IN_UI + 1];
 
     enum tok_err err = TOK_OK;
     ssize_t tokens_read = tokenize_input(user_input, MAX_TOKENS_IN_UI,
@@ -30,6 +30,7 @@ int main(void) {
       for (ssize_t i = 0; i < tokens_read; i++) {
         argv[i] = tokens[i];
       }
+      argv[tokens_read] = NULL;
       if (strcmp(argv[0], "exit") == 0) {
         free(user_input);
         return EXIT_SUCCESS;

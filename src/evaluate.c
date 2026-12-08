@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <evaluate.h>
 #include <limits.h>
 #include <stdbool.h>
@@ -6,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static builtin_func find_builtin_cmd(const char *name) {
@@ -68,6 +71,39 @@ const char *resolve_command(const char *cmd) {
   return NULL;
 }
 
+static int run_cmd(const char *cmd, char *const argv[]) {
+  pid_t pid = fork();
+
+  if (pid < 0) {
+    perror("fork failed");
+    return -1;
+  }
+
+  if (pid == 0) {
+    execv(cmd, argv);
+
+    int err = errno;
+    perror(argv[0]);
+
+    int exit_code = (err == ENOENT || err == ENOTDIR) ? 127 : 126;
+    _exit(exit_code);
+  }
+
+  int status;
+  if (waitpid(pid, &status, 0) < 0) {
+    perror("waitpid");
+    return -1;
+  }
+
+  if (WIFEXITED(status)) {
+    return WEXITSTATUS(status);
+  }
+  if (WIFSIGNALED(status)) {
+    return 128 + WTERMSIG(status);
+  }
+  return -1;
+}
+
 int evaluate_cmd(int argc, char *const argv[]) {
   const char *cmd_name = argv[0];
   builtin_func builtin_cmd = find_builtin_cmd(cmd_name);
@@ -77,8 +113,7 @@ int evaluate_cmd(int argc, char *const argv[]) {
 
   const char *full_cmd = resolve_command(cmd_name);
   if (full_cmd != NULL) {
-    // TODO: Currently just prints the full command, next is fork+exec.
-    printf("%s\n", full_cmd);
+    run_cmd(full_cmd, argv);
     free((void *)full_cmd);
     return 0;
   }
