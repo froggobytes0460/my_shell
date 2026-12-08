@@ -80,18 +80,16 @@ static int decode_wait_status(int status) {
   }
   return -1;
 }
-
-// Runs one pipeline stage inside a forked child. Never returns.
-static void exec_stage(int argc, char *const argv[]) {
+_Noreturn static void exec_stage(int argc, char *const argv[]) {
   if (strcmp(argv[0], "exit") == 0) {
-    _exit(EXIT_SUCCESS); // `exit` in a pipeline only ends its own subshell
+    _exit(EXIT_SUCCESS);
   }
 
   builtin_func builtin_cmd = find_builtin_cmd(argv[0]);
   if (builtin_cmd != NULL) {
     int ret = builtin_cmd(argc, argv);
-    fflush(stdout); // _exit() does not flush stdio buffers
-    _exit(ret & 0xff);
+    fflush(stdout);
+    _exit(ret);
   }
 
   const char *full_cmd = resolve_command(argv[0]);
@@ -104,6 +102,39 @@ static void exec_stage(int argc, char *const argv[]) {
   int err = errno;
   perror(argv[0]);
   _exit((err == ENOENT || err == ENOTDIR) ? 127 : 126);
+}
+
+static void close_if_open(int file_desc) {
+  if (file_desc != -1) {
+    close(file_desc);
+  }
+}
+
+static void run_stage_child(int in_fd, const int out_pipe[2], int argc,
+                            char *const argv[]) {
+  if (in_fd != -1) {
+    dup2(in_fd, STDIN_FILENO);
+    close(in_fd);
+  }
+  if (out_pipe[1] != -1) {
+    dup2(out_pipe[1], STDOUT_FILENO);
+    close(out_pipe[1]);
+    close(out_pipe[0]);
+  }
+  exec_stage(argc, argv);
+}
+
+static int wait_pipeline(const pid_t pids[], size_t spawned, size_t n) {
+  int last_status = -1;
+  for (size_t i = 0; i < spawned; i++) {
+    int status;
+    if (waitpid(pids[i], &status, 0) < 0) {
+      perror("my_shell: waitpid");
+    } else if (i == n - 1) {
+      last_status = decode_wait_status(status);
+    }
+  }
+  return last_status;
 }
 
 int run_pipeline(size_t n, const int argcs[], char **const stages[]) {
@@ -123,52 +154,22 @@ int run_pipeline(size_t n, const int argcs[], char **const stages[]) {
     pid_t pid = fork();
     if (pid < 0) {
       perror("my_shell: fork");
-      if (pipe_fd[0] != -1) {
-        close(pipe_fd[0]);
-        close(pipe_fd[1]);
-      }
+      close_if_open(pipe_fd[0]);
+      close_if_open(pipe_fd[1]);
       break;
     }
-
     if (pid == 0) {
-      if (prev_rd != -1) {
-        dup2(prev_rd, STDIN_FILENO);
-        close(prev_rd);
-      }
-      if (pipe_fd[1] != -1) {
-        dup2(pipe_fd[1], STDOUT_FILENO);
-        close(pipe_fd[1]);
-        close(pipe_fd[0]);
-      }
-      exec_stage(argcs[i], stages[i]);
+      run_stage_child(prev_rd, pipe_fd, argcs[i], stages[i]);
     }
 
     pids[spawned++] = pid;
-    // The parent must drop every pipe end it holds, or readers never see EOF.
-    if (prev_rd != -1) {
-      close(prev_rd);
-    }
-    if (pipe_fd[1] != -1) {
-      close(pipe_fd[1]);
-    }
+    close_if_open(prev_rd);
+    close_if_open(pipe_fd[1]);
     prev_rd = pipe_fd[0];
   }
-  if (prev_rd != -1) {
-    close(prev_rd);
-  }
+  close_if_open(prev_rd);
 
-  int last_status = -1;
-  for (size_t i = 0; i < spawned; i++) {
-    int status;
-    if (waitpid(pids[i], &status, 0) < 0) {
-      perror("my_shell: waitpid");
-      continue;
-    }
-    if (i == n - 1) {
-      last_status = decode_wait_status(status);
-    }
-  }
-  return last_status;
+  return wait_pipeline(pids, spawned, n);
 }
 
 static int run_cmd(int argc, char *const argv[]) {
