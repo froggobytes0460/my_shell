@@ -7,7 +7,7 @@
 #include <string.h>
 #include <unistd.h>
 
-static int builtin_pwd(int argc, const char *argv[]) {
+static int builtin_pwd(int argc, char *const argv[]) {
   (void)argv;
   if (argc > 1) {
     fprintf(stderr, "my_shell: pwd: too many arguments\n");
@@ -24,7 +24,7 @@ static int builtin_pwd(int argc, const char *argv[]) {
   return 0;
 }
 
-static int builtin_cd(int argc, const char *argv[]) {
+static int builtin_cd(int argc, char *const argv[]) {
   if (argc > 2) {
     fprintf(stderr, "my_shell: cd: too many arguments\n");
     return 1;

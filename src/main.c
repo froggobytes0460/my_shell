@@ -34,7 +34,7 @@ int main(void) {
         free(user_input);
         return EXIT_SUCCESS;
       }
-      evaluate_cmd((int)tokens_read, (const char **)argv);
+      evaluate_cmd((int)tokens_read, (char *const *)argv);
     }
     free(user_input);
   }

@@ -68,7 +68,7 @@ const char *resolve_command(const char *cmd) {
   return NULL;
 }
 
-int evaluate_cmd(int argc, const char *argv[]) {
+int evaluate_cmd(int argc, char *const argv[]) {
   const char *cmd_name = argv[0];
   builtin_func builtin_cmd = find_builtin_cmd(cmd_name);
   if (builtin_cmd != NULL) {
