@@ -8,13 +8,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static ssize_t builtin_cmd_idx(const char *name) {
+static builtin_func find_builtin_cmd(const char *name) {
   for (int i = 0; builtins[i].name != NULL; i++) {
     if (strcmp(name, builtins[i].name) == 0) {
-      return i;
+      return builtins[i].func;
     }
   }
-  return -1;
+  return NULL;
 }
 
 static bool is_executable(const char *path) {
@@ -68,15 +68,11 @@ const char *resolve_command(const char *cmd) {
   return NULL;
 }
 
-bool evaluate_cmd(int argc, const char *argv[]) {
+int evaluate_cmd(int argc, const char *argv[]) {
   const char *cmd_name = argv[0];
-  ssize_t builtin_idx = builtin_cmd_idx(cmd_name);
-  if (builtin_idx != -1) {
-    if (!builtins[builtin_idx].func) {
-      return false;
-    }
-    builtins[builtin_idx].func(argc, argv);
-    return true;
+  builtin_func builtin_cmd = find_builtin_cmd(cmd_name);
+  if (builtin_cmd != NULL) {
+    return builtin_cmd(argc, argv);
   }
 
   const char *full_cmd = resolve_command(cmd_name);
@@ -84,8 +80,9 @@ bool evaluate_cmd(int argc, const char *argv[]) {
     // TODO: Currently just prints the full command, next is fork+exec.
     printf("%s\n", full_cmd);
     free((void *)full_cmd);
-    return true;
+    return 0;
   }
 
-  return false;
+  fprintf(stderr, "my_shell: command not found: %s\n", argv[0]);
+  return -1;
 }

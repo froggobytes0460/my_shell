@@ -13,6 +13,6 @@ typedef struct {
 
 extern const builtin_cmd_t builtins[];
 
-bool evaluate_cmd(int argc, const char *argv[]);
+int evaluate_cmd(int argc, const char *argv[]);
 
 #endif // !INCLUDE_EVALUATE_H

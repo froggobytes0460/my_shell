@@ -29,9 +29,7 @@ int main(void) {
       for (ssize_t i = 0; i < tokens_read; i++) {
         argv[i] = tokens[i];
       }
-      if (!evaluate_cmd((int)tokens_read, (const char **)argv)) {
-        fprintf(stderr, "my_shell: command not found: %s\n", argv[0]);
-      }
+      evaluate_cmd((int)tokens_read, (const char **)argv);
     }
     free(user_input);
   }
