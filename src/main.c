@@ -1,5 +1,6 @@
 #include <evaluate.h>
 #include <get_ui.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -31,7 +32,19 @@ static size_t split_pipeline(size_t ntokens, char *argv[], const bool is_op[],
   return argcs[n_stages - 1] == 0 ? 0 : n_stages;
 }
 
+// Empty on purpose: catching SIGINT makes blocking calls fail with EINTR, so
+// `get_ui` can drop the line and reprompt
+static void on_sigint(int signo) { (void)signo; }
+
 int main(void) {
+  struct sigaction sigint_action = {.sa_handler = on_sigint};
+  sigemptyset(&sigint_action.sa_mask);
+  sigaction(SIGINT, &sigint_action, NULL);
+
+  struct sigaction sigquit_action = {.sa_handler = SIG_IGN};
+  sigemptyset(&sigquit_action.sa_mask);
+  sigaction(SIGQUIT, &sigquit_action, NULL);
+
   for (;;) {
     char *user_input = get_ui();
     if (user_input == NULL) {

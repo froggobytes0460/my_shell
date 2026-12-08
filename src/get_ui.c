@@ -1,18 +1,29 @@
+#include <errno.h>
 #include <get_ui.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 char *get_ui(void) {
-  printf("%s", PROMPT);
-  fflush(stdout);
-
   char *user_input = NULL;
   size_t len = 0;
-  ssize_t read = getline(&user_input, &len, stdin);
-  if (read == -1) {
-    free(user_input);
-    return NULL;
+  ssize_t read;
+  for (;;) {
+    printf("%s", PROMPT);
+    fflush(stdout);
+
+    errno = 0;
+    read = getline(&user_input, &len, stdin);
+    if (read != -1) {
+      break;
+    }
+    if (errno != EINTR) {
+      free(user_input);
+      return NULL;
+    }
+    // Ctrl-C: drop the partial line and show a fresh prompt.
+    clearerr(stdin);
+    printf("\n");
   }
 
   if (read > 0 && user_input[read - 1] == '\n') {

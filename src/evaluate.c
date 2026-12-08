@@ -1,6 +1,7 @@
 #include <errno.h>
 #include <evaluate.h>
 #include <limits.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -76,11 +77,25 @@ static int decode_wait_status(int status) {
     return WEXITSTATUS(status);
   }
   if (WIFSIGNALED(status)) {
+    // Ctrl-C leaves the cursor after "^C"; move the next prompt down.
+    if (WTERMSIG(status) == SIGINT) {
+      printf("\n");
+    }
     return 128 + WTERMSIG(status);
   }
   return -1;
 }
+// Retries waitpid when the shell's SIGINT handler interrupts it.
+static pid_t wait_child(pid_t pid, int *status) {
+  pid_t ret;
+  do {
+    ret = waitpid(pid, status, 0);
+  } while (ret < 0 && errno == EINTR);
+  return ret;
+}
 _Noreturn static void exec_stage(int argc, char *const argv[]) {
+  signal(SIGINT, SIG_DFL);
+  signal(SIGQUIT, SIG_DFL);
   if (strcmp(argv[0], "exit") == 0) {
     _exit(EXIT_SUCCESS);
   }
@@ -128,7 +143,7 @@ static int wait_pipeline(const pid_t pids[], size_t spawned, size_t n) {
   int last_status = -1;
   for (size_t i = 0; i < spawned; i++) {
     int status;
-    if (waitpid(pids[i], &status, 0) < 0) {
+    if (wait_child(pids[i], &status) < 0) {
       perror("my_shell: waitpid");
     } else if (i == n - 1) {
       last_status = decode_wait_status(status);
@@ -185,7 +200,7 @@ static int run_cmd(int argc, char *const argv[]) {
   }
 
   int status;
-  if (waitpid(pid, &status, 0) < 0) {
+  if (wait_child(pid, &status) < 0) {
     perror("my_shell: waitpid");
     return -1;
   }
