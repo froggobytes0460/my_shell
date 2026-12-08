@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/types.h>
 #include <tokenize.h>
 
@@ -28,6 +29,10 @@ int main(void) {
     } else {
       for (ssize_t i = 0; i < tokens_read; i++) {
         argv[i] = tokens[i];
+      }
+      if (strcmp(argv[0], "exit") == 0) {
+        free(user_input);
+        return EXIT_SUCCESS;
       }
       evaluate_cmd((int)tokens_read, (const char **)argv);
     }
