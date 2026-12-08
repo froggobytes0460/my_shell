@@ -71,57 +71,6 @@ const char *resolve_command(const char *cmd) {
   return NULL;
 }
 
-static int run_cmd(const char *cmd, char *const argv[]) {
-  pid_t pid = fork();
-
-  if (pid < 0) {
-    perror("fork failed");
-    return -1;
-  }
-
-  if (pid == 0) {
-    execv(cmd, argv);
-
-    int err = errno;
-    perror(argv[0]);
-
-    int exit_code = (err == ENOENT || err == ENOTDIR) ? 127 : 126;
-    _exit(exit_code);
-  }
-
-  int status;
-  if (waitpid(pid, &status, 0) < 0) {
-    perror("waitpid");
-    return -1;
-  }
-
-  if (WIFEXITED(status)) {
-    return WEXITSTATUS(status);
-  }
-  if (WIFSIGNALED(status)) {
-    return 128 + WTERMSIG(status);
-  }
-  return -1;
-}
-
-int evaluate_cmd(int argc, char *const argv[]) {
-  const char *cmd_name = argv[0];
-  builtin_func builtin_cmd = find_builtin_cmd(cmd_name);
-  if (builtin_cmd != NULL) {
-    return builtin_cmd(argc, argv);
-  }
-
-  const char *full_cmd = resolve_command(cmd_name);
-  if (full_cmd != NULL) {
-    run_cmd(full_cmd, argv);
-    free((void *)full_cmd);
-    return 0;
-  }
-
-  fprintf(stderr, "my_shell: command not found: %s\n", argv[0]);
-  return -1;
-}
-
 static int decode_wait_status(int status) {
   if (WIFEXITED(status)) {
     return WEXITSTATUS(status);
@@ -220,4 +169,33 @@ int run_pipeline(size_t n, const int argcs[], char **const stages[]) {
     }
   }
   return last_status;
+}
+
+static int run_cmd(int argc, char *const argv[]) {
+  fflush(stdout); // Avoid the child re-emitting the parent's buffered output
+
+  pid_t pid = fork();
+  if (pid < 0) {
+    perror("my_shell: fork");
+    return -1;
+  }
+  if (pid == 0) {
+    exec_stage(argc, argv);
+  }
+
+  int status;
+  if (waitpid(pid, &status, 0) < 0) {
+    perror("my_shell: waitpid");
+    return -1;
+  }
+  return decode_wait_status(status);
+}
+
+int evaluate_cmd(int argc, char *const argv[]) {
+  // Builtins run in the shell process so they can change its state (e.g. cd).
+  builtin_func builtin_cmd = find_builtin_cmd(argv[0]);
+  if (builtin_cmd != NULL) {
+    return builtin_cmd(argc, argv);
+  }
+  return run_cmd(argc, argv);
 }
