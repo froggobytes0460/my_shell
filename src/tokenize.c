@@ -1,5 +1,6 @@
 #include <ctype.h>
 #include <stdbool.h>
+#include <string.h>
 #include <sys/types.h>
 #include <tokenize.h>
 
@@ -106,12 +107,15 @@ ssize_t tokenize_input(const char *user_input, size_t max_tokens,
     }
 
     if (chr == '\\' && state.ctx != IN_SINGLE_QUOTE_CONTEXT) {
-      if (user_input[state.idx + 1] == '\0') {
+      unsigned char next = (unsigned char)user_input[state.idx + 1];
+      if (next == '\0') {
         *err = TOK_ERR_TRAILING_BACKSLASH;
         return -1; // Trailing backslash with nothing to escape
       }
-      state.idx++;
-      chr = (unsigned char)user_input[state.idx];
+      if (state.ctx == IN_NO_CONTEXT || strchr("\"\\$`", next) != NULL) {
+        state.idx++;
+        chr = next;
+      }
     }
 
     if (append_char(&state, chr, max_tokens, max_token_len, out) != 0) {
