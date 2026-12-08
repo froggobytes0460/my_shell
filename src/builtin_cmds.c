@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <evaluate.h>
 #include <limits.h>
 #include <linux/limits.h>
@@ -79,6 +80,27 @@ static int builtin_cd(int argc, char *const argv[]) {
     perror("my_shell: cd: getcwd");
   }
   return 0;
+}
+
+bool parse_exit(int argc, char *const argv[], int last, int *out) {
+  if (argc == 1) {
+    *out = last;
+    return true;
+  }
+  char *end;
+  errno = 0;
+  long num = strtol(argv[1], &end, 10);
+  if (errno || *end || end == argv[1]) {
+    fprintf(stderr, "my_shell: exit: %s: numeric argument required\n", argv[1]);
+    *out = 2;
+    return true;
+  }
+  if (argc > 2) {
+    fprintf(stderr, "my_shell: exit: too many arguments\n");
+    return false;
+  }
+  *out = (int)((unsigned long)num & 0xFFUL);
+  return true;
 }
 
 const builtin_cmd_t builtins[] = {

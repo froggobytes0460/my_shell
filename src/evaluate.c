@@ -97,7 +97,8 @@ _Noreturn static void exec_stage(int argc, char *const argv[]) {
   signal(SIGINT, SIG_DFL);
   signal(SIGQUIT, SIG_DFL);
   if (strcmp(argv[0], "exit") == 0) {
-    _exit(EXIT_SUCCESS);
+    int code = 0;
+    _exit(parse_exit(argc, argv, 0, &code) ? code : 1);
   }
 
   builtin_func builtin_cmd = find_builtin_cmd(argv[0]);
