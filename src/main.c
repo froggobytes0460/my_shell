@@ -1,5 +1,6 @@
 #include <evaluate.h>
 #include <get_ui.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,11 +20,12 @@ int main(void) {
       continue;
     }
     char tokens[MAX_TOKENS_IN_UI][MAX_TOKEN_LEN];
+    bool is_op[MAX_TOKENS_IN_UI];
     char *argv[MAX_TOKENS_IN_UI + 1];
 
     enum tok_err err = TOK_OK;
     ssize_t tokens_read = tokenize_input(user_input, MAX_TOKENS_IN_UI,
-                                         MAX_TOKEN_LEN, tokens, &err);
+                                         MAX_TOKEN_LEN, tokens, is_op, &err);
     if (tokens_read == -1) {
       fprintf(stderr, "my_shell: %s\n", tok_strerror(err));
     } else {
