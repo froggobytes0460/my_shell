@@ -1,17 +1,22 @@
 #include <errno.h>
 #include <get_ui.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 char *get_ui(void) {
   char *user_input = NULL;
   size_t len = 0;
   ssize_t read;
-  for (;;) {
-    printf("%s", PROMPT);
-    fflush(stdout);
+  const bool interactive = isatty(STDIN_FILENO) != 0;
 
+  for (;;) {
+    if (interactive) {
+      printf("%s", PROMPT);
+      fflush(stdout);
+    }
     errno = 0;
     read = getline(&user_input, &len, stdin);
     if (read != -1) {
