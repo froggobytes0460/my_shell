@@ -13,3 +13,4 @@ vgcore.*
 # Editor and michellanious
 *.swp
 .cache/
+.direnv/
