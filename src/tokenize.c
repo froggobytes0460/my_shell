@@ -48,6 +48,38 @@ static bool handle_quote(struct tokenizer_state *state, unsigned char chr) {
   return false;
 }
 
+static int emit_operator(struct tokenizer_state *state, unsigned char chr,
+                         size_t max_tokens, size_t max_token_len,
+                         char out[max_tokens][max_token_len],
+                         bool is_op[max_tokens]) {
+  flush_token(state, max_tokens, max_token_len, out);
+  if (state->out_cursor >= max_tokens) {
+    return -1; // No room for the operator token
+  }
+  out[state->out_cursor][0] = (char)chr;
+  out[state->out_cursor][1] = '\0';
+  is_op[state->out_cursor] = true;
+  state->out_cursor++;
+  state->idx++;
+  return 0;
+}
+
+static int resolve_escape(struct tokenizer_state *state, const char *user_input,
+                          unsigned char *chr) {
+  if (*chr != '\\' || state->ctx == IN_SINGLE_QUOTE_CONTEXT) {
+    return 0;
+  }
+  unsigned char next = (unsigned char)user_input[state->idx + 1];
+  if (next == '\0') {
+    return -1; // Trailing backslash with nothing to escape
+  }
+  if (state->ctx == IN_NO_CONTEXT || strchr("\"\\$`", next) != NULL) {
+    state->idx++;
+    *chr = next;
+  }
+  return 0;
+}
+
 static int append_char(struct tokenizer_state *state, unsigned char chr,
                        size_t max_tokens, size_t max_token_len,
                        char out[max_tokens][max_token_len]) {
@@ -81,7 +113,7 @@ ssize_t tokenize_input(const char *user_input, size_t max_tokens,
                        size_t max_token_len,
                        char out[max_tokens][max_token_len],
                        bool is_op[max_tokens], enum tok_err *err) {
-  memset(is_op, 0, max_tokens * sizeof(*is_op));
+  memset(is_op, false, max_tokens * sizeof(*is_op));
   struct tokenizer_state state = {
       .ctx = IN_NO_CONTEXT,
       .out_cursor = 0,
@@ -105,16 +137,11 @@ ssize_t tokenize_input(const char *user_input, size_t max_tokens,
     }
 
     if (chr == '|' && state.ctx == IN_NO_CONTEXT) {
-      flush_token(&state, max_tokens, max_token_len, out);
-      if (state.out_cursor >= max_tokens) {
+      if (emit_operator(&state, chr, max_tokens, max_token_len, out, is_op) !=
+          0) {
         *err = TOK_ERR_TOO_MANY_TOKENS;
-        return -1; // No room for the operator token
+        return -1;
       }
-      out[state.out_cursor][0] = '|';
-      out[state.out_cursor][1] = '\0';
-      is_op[state.out_cursor] = true;
-      state.out_cursor++;
-      state.idx++;
       continue;
     }
 
@@ -122,16 +149,9 @@ ssize_t tokenize_input(const char *user_input, size_t max_tokens,
       continue;
     }
 
-    if (chr == '\\' && state.ctx != IN_SINGLE_QUOTE_CONTEXT) {
-      unsigned char next = (unsigned char)user_input[state.idx + 1];
-      if (next == '\0') {
-        *err = TOK_ERR_TRAILING_BACKSLASH;
-        return -1; // Trailing backslash with nothing to escape
-      }
-      if (state.ctx == IN_NO_CONTEXT || strchr("\"\\$`", next) != NULL) {
-        state.idx++;
-        chr = next;
-      }
+    if (resolve_escape(&state, user_input, &chr) != 0) {
+      *err = TOK_ERR_TRAILING_BACKSLASH;
+      return -1;
     }
 
     if (append_char(&state, chr, max_tokens, max_token_len, out) != 0) {
